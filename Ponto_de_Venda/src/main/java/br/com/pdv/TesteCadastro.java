@@ -12,13 +12,13 @@ public class TesteCadastro {
 
         Produto produto = new Produto();
 
-        produto.setNome("Camiseta Geek");
-        produto.setCodigo("GEEK001");
+        produto.setNome("Bolsa");
+        produto.setCodigo("GEEK002");
         produto.setPreco(59.90);
         produto.setQuantidade(10);
         produto.setPrecoCusto(30.00);
         produto.setEstoqueMinimo(2);
-        produto.setCategoria("Roupas");
+        produto.setCategoria("bolsa");
         produto.setAtivo(true);
 
         // Medidas opcionais: não informadas

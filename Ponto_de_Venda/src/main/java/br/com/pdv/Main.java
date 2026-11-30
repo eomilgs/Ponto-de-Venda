@@ -4,8 +4,10 @@ package br.com.pdv;
 import br.com.pdv.database.CriarBanco;
 import javafx.application.Application;
 import javafx.scene.Scene;
-import javafx.scene.control.Label;
-import javafx.scene.layout.StackPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import br.com.pdv.view.ProdutosView;
+import br.com.pdv.view.RelatoriosView;
 import javafx.stage.Stage;
 
 public class Main extends Application {
@@ -15,17 +17,17 @@ public class Main extends Application {
 
         CriarBanco.criarTabelas();
 
-        Label texto = new Label("Sistema PDV - Mercado");
-
-        StackPane layout = new StackPane();
-        layout.getChildren().add(texto);
-
-        Scene cena = new Scene(layout, 800, 500);
+        TabPane abas = new TabPane();
+        Tab abaProdutos = new Tab("Produtos", new ProdutosView()); abaProdutos.setClosable(false);
+        Tab abaRelatorios = new Tab("Relatórios", new RelatoriosView()); abaRelatorios.setClosable(false);
+        abas.getTabs().addAll(abaProdutos, abaRelatorios);
+        Scene cena = new Scene(abas, 1180, 760);
 
         stage.setTitle("Sistema de Ponto de Venda");
         stage.setScene(cena);
         stage.show();
     }
+
 
     public static void main(String[] args) {
         launch(args);

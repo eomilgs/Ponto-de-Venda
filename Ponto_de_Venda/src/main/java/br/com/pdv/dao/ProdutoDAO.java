@@ -151,6 +151,57 @@ public class ProdutoDAO {
         }
 
         return valor;
-}
+    }
+    public List<Produto> listarAtivos() throws SQLException {
+        return listarPorSql("SELECT * FROM Produto WHERE ativo=1 ORDER BY nome COLLATE NOCASE", null);
+    }
+    public List<String> listarCategorias() throws SQLException {
+        List<String> categorias = new ArrayList<>();
+        String sql = "SELECT DISTINCT categoria FROM Produto WHERE categoria IS NOT NULL AND TRIM(categoria)<>'' ORDER BY categoria COLLATE NOCASE";
+        try (Connection c = ConexaoSQLite.conectar(); PreparedStatement s = c.prepareStatement(sql); ResultSet r = s.executeQuery()) {
+            while (r.next()) categorias.add(r.getString(1));
+        }
+        return categorias;
+    }
+    public List<Produto> pesquisar(String termo, String categoria) throws SQLException {
+        String sql = "SELECT * FROM Produto WHERE ativo=1 AND (?='' OR nome LIKE ? OR codigo LIKE ?) AND (?='' OR categoria=?) ORDER BY nome COLLATE NOCASE";
+        String q = termo == null ? "" : termo.trim(); String cat = categoria == null ? "" : categoria;
+        return listarPorSql(sql, s -> { s.setString(1,q); s.setString(2,"%"+q+"%"); s.setString(3,"%"+q+"%"); s.setString(4,cat); s.setString(5,cat); });
+    }
+    private List<Produto> listarPorSql(String sql, SqlBinder binder) throws SQLException {
+        List<Produto> produtos = new ArrayList<>();
+        try (Connection c=ConexaoSQLite.conectar(); PreparedStatement s=c.prepareStatement(sql)) {
+            if (binder != null) binder.bind(s);
+            try (ResultSet r=s.executeQuery()) { while (r.next()) produtos.add(mapearProduto(r)); }
+        }
+        return produtos;
+    }
+    @FunctionalInterface private interface SqlBinder { void bind(PreparedStatement statement) throws SQLException; }
+    public void atualizar(Produto produto) throws SQLException {
+        String sql = """
+                UPDATE Produto SET nome=?, codigo=?, preco=?, quantidade=?, preco_custo=?,
+                    estoque_minimo=?, categoria=?, largura=?, altura=?, comprimento=?, peso=?, ativo=?
+                WHERE id=?
+                """;
+        try (Connection conexao = ConexaoSQLite.conectar(); PreparedStatement s = conexao.prepareStatement(sql)) {
+            s.setString(1, produto.getNome()); s.setString(2, produto.getCodigo());
+            s.setDouble(3, produto.getPreco()); s.setInt(4, produto.getQuantidade());
+            s.setDouble(5, produto.getPrecoCusto()); s.setInt(6, produto.getEstoqueMinimo());
+            s.setString(7, produto.getCategoria());
+            setDoubleNullable(s, 8, produto.getLargura()); setDoubleNullable(s, 9, produto.getAltura());
+            setDoubleNullable(s, 10, produto.getComprimento()); setDoubleNullable(s, 11, produto.getPeso());
+            s.setInt(12, produto.isAtivo() ? 1 : 0); s.setInt(13, produto.getId());
+            s.executeUpdate();
+        }
+    }
+    public void inativar(int id) throws SQLException {
+        try (Connection c = ConexaoSQLite.conectar(); PreparedStatement s = c.prepareStatement("UPDATE Produto SET ativo=0 WHERE id=?")) {
+            s.setInt(1, id); s.executeUpdate();
+        }
+    }
+    private void setDoubleNullable(PreparedStatement s, int indice, Double valor) throws SQLException {
+        if (valor == null) s.setNull(indice, Types.REAL); else s.setDouble(indice, valor);
+    }
+
 }
 
