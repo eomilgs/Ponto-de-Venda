@@ -4,6 +4,8 @@ package br.com.pdv.service;
 import br.com.pdv.dao.VendaDAO;
 import br.com.pdv.dao.ItemVendaDAO;
 import br.com.pdv.dao.PagamentoDAO;
+import br.com.pdv.dao.ProdutoDAO;
+
 
 import br.com.pdv.database.ConexaoSQLite;
 
@@ -22,7 +24,7 @@ public class VendaService {
     private final VendaDAO vendaDAO = new VendaDAO();
     private final ItemVendaDAO itemVendaDAO = new ItemVendaDAO();
     private final PagamentoDAO pagamentoDAO = new PagamentoDAO();
-
+    private final ProdutoDAO produtoDAO = new ProdutoDAO();
     private final PagamentoService pagamentoService = new PagamentoService();
 
     public boolean finalizarVenda(
@@ -92,6 +94,11 @@ public class VendaService {
                 venda.setId(vendaId);
 
                 for (ItemVenda item : itens) {
+
+                    if (item.getProdutoId() == null || !produtoDAO.baixarEstoque(
+                            item.getProdutoId(), item.getQuantidade(), conexao)) {
+                        throw new SQLException("Estoque insuficiente ou produto indisponível: " + item.getNomeProduto());
+                    }
 
                     item.setVendaId(vendaId);
 

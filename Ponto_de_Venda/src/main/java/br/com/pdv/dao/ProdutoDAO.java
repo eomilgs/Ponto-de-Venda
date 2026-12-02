@@ -14,6 +14,16 @@ import java.util.List;
 
 public class ProdutoDAO {
 
+    public boolean baixarEstoque(int produtoId, int quantidade, Connection conexao) throws SQLException {
+        String sql = "UPDATE Produto SET quantidade = quantidade - ? WHERE id = ? AND ativo = 1 AND quantidade >= ?";
+        try (PreparedStatement stmt = conexao.prepareStatement(sql)) {
+            stmt.setInt(1, quantidade);
+            stmt.setInt(2, produtoId);
+            stmt.setInt(3, quantidade);
+            return stmt.executeUpdate() == 1;
+        }
+    }
+
     public void cadastrar(Produto produto) throws SQLException {
 
         String sql = """
