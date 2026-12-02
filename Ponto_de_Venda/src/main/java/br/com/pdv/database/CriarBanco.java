@@ -28,6 +28,22 @@ public class CriarBanco {
         """;
 
         String vendasSql = """
+        CREATE TABLE IF NOT EXISTS Pagamento (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            venda_id INTEGER NOT NULL REFERENCES Venda(id),
+            forma_pagamento TEXT NOT NULL
+                CHECK (forma_pagamento IN ('DINHEIRO', 'PIX', 'DEBITO', 'CREDITO')),
+            valor REAL NOT NULL CHECK (valor > 0),
+            valor_recebido REAL NOT NULL DEFAULT 0,
+            troco REAL NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'PENDENTE'
+                 CHECK (status IN ('PENDENTE', 'APROVADO', 'RECUSADO', 'CANCELADO')),
+            data_hora TEXT NOT NULL
+        );
+                
+        CREATE INDEX IF NOT EXISTS idx_pagamento_venda
+        ON Pagamento(venda_id);
+                
         CREATE TABLE IF NOT EXISTS Caixa (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             aberto_em TEXT NOT NULL,
@@ -65,6 +81,7 @@ public class CriarBanco {
              Statement statement = conexao.createStatement()) {
 
             statement.execute(sql);
+            statement.execute(vendasSql);
 
             System.out.println("Tabela Produto criada com sucesso!");
 
