@@ -80,10 +80,17 @@ public class CriarBanco {
         try (Connection conexao = ConexaoSQLite.conectar();
              Statement statement = conexao.createStatement()) {
 
-            statement.execute(sql);
-            statement.execute(vendasSql);
 
-            System.out.println("Tabela Produto criada com sucesso!");
+            statement.execute(sql);
+
+            for (String comando : vendasSql.split(";")) {
+                if (!comando.isBlank()) {
+                    statement.execute(comando);
+                }
+            }
+
+            System.out.println("Tabelas do sistema criadas com sucesso!");
+
 
         } catch (SQLException e) {
             System.out.println("Erro ao criar tabela: " + e.getMessage());

@@ -1,0 +1,130 @@
+
+package br.com.pdv.service;
+
+import br.com.pdv.dao.VendaDAO;
+import br.com.pdv.dao.ItemVendaDAO;
+import br.com.pdv.dao.PagamentoDAO;
+
+import br.com.pdv.database.ConexaoSQLite;
+
+import br.com.pdv.model.Venda;
+import br.com.pdv.model.ItemVenda;
+import br.com.pdv.model.Pagamento;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+public class VendaService {
+
+    private final VendaDAO vendaDAO = new VendaDAO();
+    private final ItemVendaDAO itemVendaDAO = new ItemVendaDAO();
+    private final PagamentoDAO pagamentoDAO = new PagamentoDAO();
+
+    private final PagamentoService pagamentoService = new PagamentoService();
+
+    public boolean finalizarVenda(
+            Venda venda,
+            List<ItemVenda> itens,
+            Pagamento pagamento) {
+
+        if (venda == null || itens == null || itens.isEmpty() || pagamento == null) {
+            System.out.println("Dados da venda inválidos!");
+            return false;
+        }
+
+        double subtotal = 0;
+
+        for (ItemVenda item : itens) {
+
+            if (item == null || item.getQuantidade() <= 0
+                    || item.getPrecoUnitario() < 0) {
+
+                System.out.println("Item da venda inválido!");
+                return false;
+            }
+
+            subtotal += item.getSubtotal();
+        }
+
+        subtotal = Math.round(subtotal * 100.0) / 100.0;
+
+        if (venda.getDesconto() < 0 || venda.getDesconto() > subtotal) {
+            System.out.println("Desconto inválido!");
+            return false;
+        }
+
+        double total = Math.round(
+                (subtotal - venda.getDesconto()) * 100.0
+        ) / 100.0;
+
+        venda.setSubtotal(subtotal);
+        venda.setTotal(total);
+
+        pagamento.setValor(total);
+
+        if (!pagamentoService.prepararPagamento(pagamento)) {
+            return false;
+        }
+
+        venda.setFormaPagamento(pagamento.getFormaPagamento());
+        venda.setDataHora(
+                LocalDateTime.now().format(
+                        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+                )
+        );
+        venda.setStatus("FINALIZADA");
+
+        try (Connection conexao = ConexaoSQLite.conectar()) {
+
+            conexao.setAutoCommit(false);
+
+            try {
+
+                int vendaId = vendaDAO.salvar(venda, conexao);
+
+                if (vendaId <= 0) {
+                    throw new SQLException("Não foi possível salvar a venda!");
+                }
+
+                venda.setId(vendaId);
+
+                for (ItemVenda item : itens) {
+
+                    item.setVendaId(vendaId);
+
+                    if (!itemVendaDAO.salvar(item, conexao)) {
+                        throw new SQLException("Erro ao salvar item da venda!");
+                    }
+                }
+
+                pagamento.setVendaId(vendaId);
+
+                if (!pagamentoDAO.salvar(pagamento, conexao)) {
+                    throw new SQLException("Erro ao salvar pagamento!");
+                }
+
+                conexao.commit();
+
+                System.out.println("Venda finalizada com sucesso!");
+                return true;
+
+            } catch (SQLException e) {
+
+                conexao.rollback();
+
+                System.out.println("Venda cancelada. Operação desfeita!");
+                System.out.println("Erro: " + e.getMessage());
+
+                return false;
+            }
+
+        } catch (SQLException e) {
+
+            System.out.println("Erro na conexão com o banco: " + e.getMessage());
+            return false;
+        }
+    }
+}

@@ -9,6 +9,7 @@ import javafx.scene.control.TabPane;
 import br.com.pdv.view.ProdutosView;
 import br.com.pdv.view.RelatoriosView;
 import javafx.stage.Stage;
+import br.com.pdv.view.VendasView;
 
 public class Main extends Application {
 
@@ -19,8 +20,10 @@ public class Main extends Application {
 
         TabPane abas = new TabPane();
         Tab abaProdutos = new Tab("Produtos", new ProdutosView()); abaProdutos.setClosable(false);
+        Tab abaVendas = new Tab("Vendas", new VendasView());
+        abaVendas.setClosable(false);
         Tab abaRelatorios = new Tab("Relatórios", new RelatoriosView()); abaRelatorios.setClosable(false);
-        abas.getTabs().addAll(abaProdutos, abaRelatorios);
+        abas.getTabs().addAll(abaProdutos, abaVendas, abaRelatorios);
         Scene cena = new Scene(abas, 1180, 760);
 
         stage.setTitle("Sistema de Ponto de Venda");
