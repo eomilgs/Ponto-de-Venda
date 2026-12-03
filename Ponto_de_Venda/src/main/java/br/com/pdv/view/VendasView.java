@@ -223,17 +223,39 @@ public class VendasView extends BorderPane {
                 new PropertyValueFactory<>("subtotal")
         );
 
+        TableColumn<ItemVenda, Void> colunaAcoes = new TableColumn<>("Ações");
+        colunaAcoes.setPrefWidth(112);
+        colunaAcoes.setCellFactory(coluna -> new TableCell<>() {
+            private final Button diminuir = new Button("−");
+            private final Button aumentar = new Button("+");
+            private final Button remover = new Button("×");
+            private final HBox controles = new HBox(4, diminuir, aumentar, remover);
+            {
+                diminuir.setOnAction(e -> alterarQuantidade(getTableRow().getItem(), -1));
+                aumentar.setOnAction(e -> alterarQuantidade(getTableRow().getItem(), 1));
+                remover.setOnAction(e -> removerItem(getTableRow().getItem()));
+                remover.setStyle("-fx-text-fill:#8b2525;-fx-background-color:#f4dada;");
+            }
+            @Override protected void updateItem(Void valor, boolean vazio) {
+                super.updateItem(valor, vazio);
+                setGraphic(vazio ? null : controles);
+            }
+        });
+
         tabelaCarrinho.getColumns().setAll(
                 colunaNome,
                 colunaQuantidade,
                 colunaPreco,
-                colunaSubtotal
+                colunaSubtotal,
+                colunaAcoes
         );
 
         tabelaCarrinho.setItems(itens);
         tabelaCarrinho.setColumnResizePolicy(
                 TableView.CONSTRAINED_RESIZE_POLICY
         );
+        tabelaCarrinho.setPrefHeight(210);
+        tabelaCarrinho.setMinHeight(155);
 
         tabelaCarrinho.setPlaceholder(
                 new Label("Seu carrinho está vazio.")
@@ -242,9 +264,9 @@ public class VendasView extends BorderPane {
 
     private VBox criarPainelCarrinho() {
 
-        VBox painel = new VBox(12);
+        VBox painel = new VBox(8);
 
-        painel.setPadding(new Insets(18));
+        painel.setPadding(new Insets(12));
         painel.setStyle(
                 "-fx-background-color:white;" +
                         "-fx-background-radius:10;" +
@@ -255,46 +277,43 @@ public class VendasView extends BorderPane {
         Label titulo = new Label("Carrinho");
         titulo.setFont(Font.font("System", FontWeight.BOLD, 18));
 
-        Button aumentar = new Button("+ Quantidade");
-        Button diminuir = new Button("- Quantidade");
-        Button remover = new Button("Remover item");
-
-        aumentar.setOnAction(e -> alterarQuantidade(1));
-        diminuir.setOnAction(e -> alterarQuantidade(-1));
-        remover.setOnAction(e -> removerItem());
-
-        HBox botoes = new HBox(8, aumentar, diminuir, remover);
-
-        aumentar.setStyle(botaoVerde());
-        diminuir.setStyle(botaoVerde());
-        remover.setStyle(
-                "-fx-background-color:#f4dada;" +
-                        "-fx-text-fill:#8b2525;" +
-                        "-fx-background-radius:7;"
-        );
-
         VBox.setVgrow(tabelaCarrinho, Priority.ALWAYS);
+
+        HBox linhaFormaPagamento = linhaCampo("Forma de pagamento", formaPagamento);
 
         painel.getChildren().addAll(
                 titulo,
                 tabelaCarrinho,
-                botoes,
                 new Separator(),
-                labelTitulo("Subtotal"),
-                labelSubtotal,
-                labelTitulo("Desconto"),
-                campoDesconto,
-                labelTitulo("Total"),
-                labelTotal,
+                linhaResumo("Subtotal", labelSubtotal),
+                linhaCampo("Desconto", campoDesconto),
+                linhaResumo("Total", labelTotal),
                 new Separator(),
-                labelTitulo("Forma de pagamento"),
-                formaPagamento,
+                linhaFormaPagamento,
                 camposPagamento,
                 status,
                 criarBotaoFinalizar()
         );
 
         return painel;
+    }
+
+    private HBox linhaResumo(String titulo, Label valor) {
+        Label rotulo = labelTitulo(titulo);
+        HBox linha = new HBox(10, rotulo, valor);
+        linha.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        HBox.setHgrow(rotulo, Priority.ALWAYS);
+        if ("Total".equals(titulo)) valor.setFont(Font.font("System", FontWeight.BOLD, 17));
+        return linha;
+    }
+
+    private HBox linhaCampo(String titulo, Control controle) {
+        Label rotulo = labelTitulo(titulo);
+        rotulo.setMinWidth(135);
+        HBox linha = new HBox(10, rotulo, controle);
+        linha.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        HBox.setHgrow(controle, Priority.ALWAYS);
+        return linha;
     }
 
     private void configurarPagamento() {
@@ -344,12 +363,13 @@ public class VendasView extends BorderPane {
             unico.setOnAction(e -> { pagamentosDivididos = null; atualizarCamposPagamento(); });
             camposPagamento.getChildren().addAll(divisao, editar, unico);
         } else if ("DINHEIRO".equals(forma)) {
-            camposPagamento.getChildren().addAll(labelTitulo("Valor recebido"), campoRecebido,
-                    labelTitulo("Troco"), labelTroco);
-        } else if ("CREDITO".equals(forma)) {
             camposPagamento.getChildren().addAll(
-                    labelTitulo("Quantidade de parcelas (1 a 24)"),
-                    campoParcelas
+                    linhaCampo("Valor recebido", campoRecebido),
+                    linhaResumo("Troco", labelTroco)
+            );
+        } else if ("CREDITO".equals(forma)) {
+            camposPagamento.getChildren().add(
+                    linhaCampo("Parcelas (1 a 24)", campoParcelas)
             );
         }
 
@@ -473,15 +493,8 @@ public class VendasView extends BorderPane {
         atualizarTotais();
     }
 
-    private void alterarQuantidade(int variacao) {
-
-        ItemVenda selecionado =
-                tabelaCarrinho.getSelectionModel().getSelectedItem();
-
-        if (selecionado == null) {
-            mostrarErro("Selecione um produto do carrinho.");
-            return;
-        }
+    private void alterarQuantidade(ItemVenda selecionado, int variacao) {
+        if (selecionado == null) return;
 
         int novaQuantidade = selecionado.getQuantidade() + variacao;
 
@@ -513,16 +526,8 @@ public class VendasView extends BorderPane {
         atualizarTotais();
     }
 
-    private void removerItem() {
-
-        ItemVenda selecionado =
-                tabelaCarrinho.getSelectionModel().getSelectedItem();
-
-        if (selecionado == null) {
-            mostrarErro("Selecione um produto do carrinho.");
-            return;
-        }
-
+    private void removerItem(ItemVenda selecionado) {
+        if (selecionado == null) return;
         itens.remove(selecionado);
         atualizarTotais();
     }

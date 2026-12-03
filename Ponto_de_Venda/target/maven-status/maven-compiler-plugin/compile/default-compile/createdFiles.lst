@@ -8,6 +8,7 @@ br\com\pdv\model\ResumoVendas.class
 br\com\pdv\dao\ProdutoDAO$SqlBinder.class
 br\com\pdv\service\RelatorioService.class
 br\com\pdv\model\VendaRelatorio.class
+br\com\pdv\view\VendasView$1.class
 br\com\pdv\model\ResumoCaixa.class
 br\com\pdv\view\ProdutosView.class
 br\com\pdv\database\CriarBanco.class
