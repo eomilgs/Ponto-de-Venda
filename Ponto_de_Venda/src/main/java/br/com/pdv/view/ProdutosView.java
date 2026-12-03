@@ -23,6 +23,9 @@ public class ProdutosView extends BorderPane {
     private final NumberFormat moeda = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR"));
     private final Label status = new Label(" ");
     private final Label contagem = new Label();
+    private final Label totalCadastrados = new Label("—");
+    private final Label totalDisponiveis = new Label("—");
+    private final Label totalCategorias = new Label("—");
     private String estilo = "-fx-background-color: white; -fx-border-color: #e3e9df; -fx-border-radius: 8; -fx-background-radius: 8;";
 
     public ProdutosView() {
@@ -31,7 +34,7 @@ public class ProdutosView extends BorderPane {
         Label subtitulo = new Label("Cadastre produtos e mantenha preços e custos atualizados."); subtitulo.setStyle("-fx-text-fill:#6c786e;");
         Button novo = new Button("＋ Novo produto"); novo.setStyle(botaoVerde()); novo.setOnAction(e -> formulario(null));
         VBox tituloBox = new VBox(5, titulo, subtitulo); HBox cabecalho = new HBox(tituloBox, novo); cabecalho.setAlignment(Pos.CENTER_LEFT); HBox.setHgrow(tituloBox, Priority.ALWAYS);
-        HBox cards = new HBox(12, card("Produtos cadastrados", "—", "Seu catálogo em um só lugar"), card("Disponíveis para venda", "—", "Produtos ativos"), card("Categorias", "—", "Catálogo organizado"));
+        HBox cards = new HBox(12, card("Produtos cadastrados", totalCadastrados, "Itens no catálogo"), card("Disponíveis para venda", totalDisponiveis, "Produtos ativos"), card("Categorias", totalCategorias, "Categorias cadastradas"));
         busca.setPromptText("⌕  Buscar por nome ou código do produto"); busca.textProperty().addListener((o,a,b)->carregar()); busca.setPrefHeight(40);
         categoriaFiltro.setPromptText("Todas as categorias"); categoriaFiltro.setPrefWidth(190); categoriaFiltro.setOnAction(e->carregar());
         HBox filtros = new HBox(10,busca,categoriaFiltro,contagem); filtros.setAlignment(Pos.CENTER_LEFT); HBox.setHgrow(busca,Priority.ALWAYS); contagem.setMinWidth(95);
@@ -41,8 +44,7 @@ public class ProdutosView extends BorderPane {
         setCenter(content); atualizarCategorias(); carregar();
     }
     private String botaoVerde(){return "-fx-background-color:#c5f35d;-fx-text-fill:#182317;-fx-font-weight:bold;-fx-background-radius:7;-fx-padding:10 18;";}
-    private VBox card(String titulo,String valor,String rodape){Label t=new Label(titulo);t.setStyle("-fx-text-fill:#738076;");Label v=new Label(valor);v.setFont(Font.font("System",FontWeight.BOLD,21));v.setStyle("-fx-text-fill:#26362b;");Label r=new Label(rodape);r.setStyle("-fx-text-fill:#879188;-fx-font-size:11px;");VBox b=new VBox(7,t,v,r);b.setPadding(new Insets(15));b.setStyle(estilo);HBox.setHgrow(b,Priority.ALWAYS);b.setMaxWidth(Double.MAX_VALUE);return b;}
-    private void configurarTabela(){
+    private VBox card(String titulo,Label valor,String rodape){Label t=new Label(titulo);t.setStyle("-fx-text-fill:#738076;");valor.setFont(Font.font("System",FontWeight.BOLD,21));valor.setStyle("-fx-text-fill:#26362b;");Label r=new Label(rodape);r.setStyle("-fx-text-fill:#879188;-fx-font-size:11px;");VBox b=new VBox(7,t,valor,r);b.setPadding(new Insets(15));b.setStyle(estilo);HBox.setHgrow(b,Priority.ALWAYS);b.setMaxWidth(Double.MAX_VALUE);return b;}    private void configurarTabela(){
         tabela.setPlaceholder(new Label("Nenhum produto encontrado. Use “Novo produto” para cadastrar."));
         tabela.getColumns().add(col("Produto",p->p.getNome()+"\nSKU "+p.getCodigo(),220));
         tabela.getColumns().add(col("Categoria",p->vazio(p.getCategoria()),110));
@@ -57,8 +59,8 @@ public class ProdutosView extends BorderPane {
     private TableColumn<Produto,String> col(String nome,java.util.function.Function<Produto,String> f,int largura){TableColumn<Produto,String> c=new TableColumn<>(nome);c.setPrefWidth(largura);c.setCellValueFactory(x->new javafx.beans.property.SimpleStringProperty(f.apply(x.getValue())));return c;}
     private String vazio(String s){return s==null||s.isBlank()?"—":s;}
     private void atualizarCategorias(){try{List<String> cats=new ArrayList<>();cats.add("Todas as categorias");cats.addAll(dao.listarCategorias());categoriaFiltro.setItems(FXCollections.observableArrayList(cats));categoriaFiltro.setValue(cats.get(0));}catch(SQLException ex){erro(ex);}}
-    private void carregar(){try{String cat=categoriaFiltro.getValue();if(cat==null||cat.equals("Todas as categorias"))cat="";List<Produto> ps=dao.pesquisar(busca.getText(),cat);tabela.setItems(FXCollections.observableArrayList(ps));contagem.setText(ps.size()+" produto(s)");}catch(SQLException ex){erro(ex);}}
-    private void inativar(Produto p){Alert a=new Alert(Alert.AlertType.CONFIRMATION,"Inativar “"+p.getNome()+"”? O produto deixará de aparecer no catálogo ativo.",ButtonType.CANCEL,ButtonType.OK);a.setHeaderText("Inativar produto");if(a.showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK){try{dao.inativar(p.getId());carregar();}catch(SQLException ex){erro(ex);}}}
+    private void carregar(){try{String cat=categoriaFiltro.getValue();if(cat==null||cat.equals("Todas as categorias"))cat="";List<Produto> ps=dao.pesquisar(busca.getText(),cat);tabela.setItems(FXCollections.observableArrayList(ps));contagem.setText(ps.size()+" produto(s)");atualizarResumo();}catch(SQLException ex){erro(ex);}}
+    private void atualizarResumo() throws SQLException {List<Produto> todos=dao.listarTodos();long ativos=todos.stream().filter(Produto::isAtivo).count();long categorias=todos.stream().map(Produto::getCategoria).filter(c->c!=null&&!c.isBlank()).map(String::trim).map(String::toLowerCase).distinct().count();totalCadastrados.setText(String.valueOf(todos.size()));totalDisponiveis.setText(String.valueOf(ativos));totalCategorias.setText(String.valueOf(categorias));}    private void inativar(Produto p){Alert a=new Alert(Alert.AlertType.CONFIRMATION,"Inativar “"+p.getNome()+"”? O produto deixará de aparecer no catálogo ativo.",ButtonType.CANCEL,ButtonType.OK);a.setHeaderText("Inativar produto");if(a.showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK){try{dao.inativar(p.getId());carregar();}catch(SQLException ex){erro(ex);}}}
     private void formulario(Produto original){
         boolean edicao=original!=null;Dialog<Produto> dialog=new Dialog<>();dialog.setTitle(edicao?"Editar produto":"Novo produto");dialog.setHeaderText(edicao?"Atualize as informações do produto":"Preencha os dados para adicionar ao catálogo");
         ButtonType salvar=new ButtonType(edicao?"Salvar alterações":"Salvar produto",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().addAll(salvar,ButtonType.CANCEL);

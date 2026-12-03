@@ -36,6 +36,8 @@ public class VendasView extends BorderPane {
     private final TextField busca = new TextField();
     private final TextField campoDesconto = new TextField("0");
     private final TextField campoRecebido = new TextField();
+    private final TextField campoParcelas = new TextField("1");
+    private final VBox camposPagamento = new VBox(8);
 
     private final ComboBox<String> formaPagamento = new ComboBox<>();
 
@@ -282,10 +284,7 @@ public class VendasView extends BorderPane {
                 new Separator(),
                 labelTitulo("Forma de pagamento"),
                 formaPagamento,
-                labelTitulo("Valor recebido"),
-                campoRecebido,
-                labelTitulo("Troco"),
-                labelTroco,
+                camposPagamento,
                 status,
                 criarBotaoFinalizar()
         );
@@ -308,6 +307,9 @@ public class VendasView extends BorderPane {
         formaPagamento.setMaxWidth(Double.MAX_VALUE);
 
         campoRecebido.setPromptText("Valor recebido");
+        campoParcelas.setPromptText("Número de parcelas");
+        campoParcelas.setTextFormatter(new TextFormatter<>(change ->
+                change.getControlNewText().matches("\\d{0,2}") ? change : null));
 
         campoDesconto.textProperty().addListener(
                 (obs, antigo, novo) -> atualizarTotais()
@@ -317,7 +319,27 @@ public class VendasView extends BorderPane {
                 (obs, antigo, novo) -> atualizarTotais()
         );
 
-        formaPagamento.setOnAction(e -> atualizarTotais());
+        formaPagamento.setOnAction(e -> atualizarCamposPagamento());
+        atualizarCamposPagamento();
+    }
+
+    private void atualizarCamposPagamento() {
+        camposPagamento.getChildren().clear();
+        String forma = formaPagamento.getValue();
+
+        if ("DINHEIRO".equals(forma)) {
+            camposPagamento.getChildren().addAll(labelTitulo("Valor recebido"), campoRecebido,
+                    labelTitulo("Troco"), labelTroco);
+        } else if ("CREDITO".equals(forma)) {
+            camposPagamento.getChildren().addAll(
+                    labelTitulo("Quantidade de parcelas (1 a 24)"),
+                    campoParcelas
+            );
+        }
+
+        camposPagamento.setVisible(!camposPagamento.getChildren().isEmpty());
+        camposPagamento.setManaged(!camposPagamento.getChildren().isEmpty());
+        atualizarTotais();
     }
 
     private Label labelTitulo(String texto) {
@@ -537,6 +559,7 @@ public class VendasView extends BorderPane {
         }
 
         double recebido;
+        int parcelas = 1;
 
         try {
 
@@ -547,10 +570,18 @@ public class VendasView extends BorderPane {
             } else {
 
                 recebido = total;
+                if ("CREDITO".equals(forma)) {
+                    parcelas = Integer.parseInt(campoParcelas.getText());
+                    if (parcelas < 1 || parcelas > 24) {
+                        throw new IllegalArgumentException("As parcelas devem estar entre 1 e 24.");
+                    }
+                }
             }
 
         } catch (Exception e) {
-            mostrarErro("Informe um valor recebido válido.");
+            mostrarErro("CREDITO".equals(forma)
+                    ? "Informe de 1 a 24 parcelas."
+                    : "Informe um valor recebido válido.");
             return;
         }
 
@@ -562,6 +593,7 @@ public class VendasView extends BorderPane {
         pagamento.setFormaPagamento(forma);
         pagamento.setValor(total);
         pagamento.setValorRecebido(recebido);
+        pagamento.setParcelas(parcelas);
 
         boolean sucesso = vendaService.finalizarVenda(
                 venda,
@@ -583,6 +615,7 @@ public class VendasView extends BorderPane {
             itens.clear();
             campoDesconto.setText("0");
             campoRecebido.clear();
+            campoParcelas.setText("1");
             status.setText("Venda finalizada com sucesso!");
 
             carregarProdutos();

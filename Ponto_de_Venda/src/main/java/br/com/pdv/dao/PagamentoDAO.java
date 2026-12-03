@@ -19,9 +19,10 @@ public class PagamentoDAO {
                 valor,
                 valor_recebido,
                 troco,
+                parcelas,
                 status,
                 data_hora
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
         try (Connection conexao = ConexaoSQLite.conectar();
@@ -32,8 +33,9 @@ public class PagamentoDAO {
             stmt.setDouble(3, pagamento.getValor());
             stmt.setDouble(4, pagamento.getValorRecebido());
             stmt.setDouble(5, pagamento.getTroco());
-            stmt.setString(6, pagamento.getStatus());
-            stmt.setString(7, pagamento.getDataHora());
+            stmt.setInt(6, pagamento.getParcelas());
+            stmt.setString(7, pagamento.getStatus());
+            stmt.setString(8, pagamento.getDataHora());
 
             stmt.executeUpdate();
 
@@ -48,15 +50,17 @@ public class PagamentoDAO {
     public boolean salvar(Pagamento pagamento, Connection conexao) {
 
         String sql = """
-        INSERT INTO Pagamento (
+        
+                INSERT INTO Pagamento (
             venda_id,
             forma_pagamento,
             valor,
             valor_recebido,
             troco,
+            parcelas,
             status,
             data_hora
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """;
 
         try (PreparedStatement stmt = conexao.prepareStatement(sql)) {
@@ -66,8 +70,9 @@ public class PagamentoDAO {
             stmt.setDouble(3, pagamento.getValor());
             stmt.setDouble(4, pagamento.getValorRecebido());
             stmt.setDouble(5, pagamento.getTroco());
-            stmt.setString(6, pagamento.getStatus());
-            stmt.setString(7, pagamento.getDataHora());
+            stmt.setInt(6, pagamento.getParcelas());
+            stmt.setString(7, pagamento.getStatus());
+            stmt.setString(8, pagamento.getDataHora());
 
             stmt.executeUpdate();
 

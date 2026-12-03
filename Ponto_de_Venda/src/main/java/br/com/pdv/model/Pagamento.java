@@ -8,6 +8,7 @@ package br.com.pdv.model;
         private double valor;
         private double valorRecebido;
         private double troco;
+        private int parcelas = 1;
         private String status;
         private String dataHora;
 
@@ -69,6 +70,9 @@ package br.com.pdv.model;
         public double getTroco() {
             return troco;
         }
+        public int getParcelas() { return parcelas; }
+
+        public void setParcelas(int parcelas) { this.parcelas = parcelas; }
 
         public void setTroco(double troco) {
             this.troco = troco;

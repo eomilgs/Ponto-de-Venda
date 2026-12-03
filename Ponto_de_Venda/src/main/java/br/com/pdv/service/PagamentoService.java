@@ -38,6 +38,16 @@ public class PagamentoService {
             return false;
         }
 
+        if (forma.equals("CREDITO")
+                && (pagamento.getParcelas() < 1 || pagamento.getParcelas() > 24)) {
+            System.out.println("A quantidade de parcelas deve estar entre 1 e 24!");
+            return false;
+        }
+
+        if (!forma.equals("CREDITO")) {
+            pagamento.setParcelas(1);
+        }
+
         if (forma.equals("DINHEIRO")) {
 
             if (pagamento.getValorRecebido() < pagamento.getValor()) {
@@ -101,6 +111,16 @@ public class PagamentoService {
         if (pagamento.getValor() <= 0) {
             System.out.println("Valor do pagamento inválido!");
             return false;
+        }
+
+        if (forma.equals("CREDITO")
+                && (pagamento.getParcelas() < 1 || pagamento.getParcelas() > 24)) {
+            System.out.println("A quantidade de parcelas deve estar entre 1 e 24!");
+            return false;
+        }
+
+        if (!forma.equals("CREDITO")) {
+            pagamento.setParcelas(1);
         }
 
         if (forma.equals("DINHEIRO")) {

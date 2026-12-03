@@ -89,6 +89,19 @@ public class CriarBanco {
                 }
             }
 
+            boolean temParcelas = false;
+            try (var colunas = statement.executeQuery("PRAGMA table_info(Pagamento)")) {
+                while (colunas.next()) {
+                    if ("parcelas".equalsIgnoreCase(colunas.getString("name"))) {
+                        temParcelas = true;
+                        break;
+                    }
+                }
+            }
+            if (!temParcelas) {
+                statement.execute("ALTER TABLE Pagamento ADD COLUMN parcelas INTEGER NOT NULL DEFAULT 1");
+            }
+
             System.out.println("Tabelas do sistema criadas com sucesso!");
 
 
