@@ -32,7 +32,15 @@ public class VendaService {
             List<ItemVenda> itens,
             Pagamento pagamento) {
 
-        if (venda == null || itens == null || itens.isEmpty() || pagamento == null) {
+        return finalizarVenda(venda, itens, pagamento == null ? null : List.of(pagamento));
+    }
+
+    public boolean finalizarVenda(
+            Venda venda,
+            List<ItemVenda> itens,
+            List<Pagamento> pagamentos) {
+
+        if (venda == null || itens == null || itens.isEmpty() || pagamentos == null || pagamentos.isEmpty()) {
             System.out.println("Dados da venda inválidos!");
             return false;
         }
@@ -65,13 +73,23 @@ public class VendaService {
         venda.setSubtotal(subtotal);
         venda.setTotal(total);
 
-        pagamento.setValor(total);
-
-        if (!pagamentoService.prepararPagamento(pagamento)) {
+        double totalPagamentos = 0;
+        if (pagamentos.size() == 1) pagamentos.get(0).setValor(total);
+        for (Pagamento pagamento : pagamentos) {
+            if (pagamento == null || pagamento.getValor() <= 0) {
+                System.out.println("Valor de pagamento inválido!");
+                return false;
+            }
+            totalPagamentos += pagamento.getValor();
+            if (!pagamentoService.prepararPagamento(pagamento)) return false;
+        }
+        if (Math.round(totalPagamentos * 100.0) != Math.round(total * 100.0)) {
+            System.out.println("A soma dos pagamentos deve ser igual ao total da venda!");
             return false;
         }
 
-        venda.setFormaPagamento(pagamento.getFormaPagamento());
+        venda.setFormaPagamento(pagamentos.stream().map(Pagamento::getFormaPagamento).distinct()
+                .reduce((a, b) -> a + "+" + b).orElse(""));
         venda.setDataHora(
                 LocalDateTime.now().format(
                         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
@@ -107,10 +125,11 @@ public class VendaService {
                     }
                 }
 
-                pagamento.setVendaId(vendaId);
-
-                if (!pagamentoDAO.salvar(pagamento, conexao)) {
-                    throw new SQLException("Erro ao salvar pagamento!");
+                for (Pagamento pagamento : pagamentos) {
+                    pagamento.setVendaId(vendaId);
+                    if (!pagamentoDAO.salvar(pagamento, conexao)) {
+                        throw new SQLException("Erro ao salvar pagamento!");
+                    }
                 }
 
                 conexao.commit();

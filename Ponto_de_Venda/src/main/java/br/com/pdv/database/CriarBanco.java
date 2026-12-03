@@ -52,6 +52,14 @@ public class CriarBanco {
             saldo_final REAL,
             observacao TEXT
         );
+        CREATE TABLE IF NOT EXISTS MovimentacaoCaixa (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            caixa_id INTEGER NOT NULL REFERENCES Caixa(id),
+            tipo TEXT NOT NULL CHECK (tipo IN ('ENTRADA', 'RETIRADA')),
+            valor REAL NOT NULL CHECK (valor > 0),
+            motivo TEXT NOT NULL,
+            data_hora TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS Venda (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             caixa_id INTEGER REFERENCES Caixa(id),
@@ -88,6 +96,17 @@ public class CriarBanco {
                     statement.execute(comando);
                 }
             }
+
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS MovimentacaoCaixa (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        caixa_id INTEGER NOT NULL REFERENCES Caixa(id),
+                        tipo TEXT NOT NULL CHECK (tipo IN ('ENTRADA', 'RETIRADA')),
+                        valor REAL NOT NULL CHECK (valor > 0),
+                        motivo TEXT NOT NULL,
+                        data_hora TEXT NOT NULL
+                    )
+                    """);
 
             boolean temParcelas = false;
             try (var colunas = statement.executeQuery("PRAGMA table_info(Pagamento)")) {

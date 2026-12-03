@@ -7,6 +7,8 @@ import br.com.pdv.model.ItemVenda;
 import br.com.pdv.model.Venda;
 import br.com.pdv.model.Pagamento;
 import br.com.pdv.service.VendaService;
+import br.com.pdv.service.CaixaService;
+import br.com.pdv.model.Caixa;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -20,12 +22,14 @@ import javafx.scene.text.FontWeight;
 import java.sql.SQLException;
 import java.text.NumberFormat;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Locale;
 
 public class VendasView extends BorderPane {
 
     private final ProdutoDAO produtoDAO = new ProdutoDAO();
     private final VendaService vendaService = new VendaService();
+    private final CaixaService caixaService = new CaixaService();
 
     private final ObservableList<ItemVenda> itens =
             FXCollections.observableArrayList();
@@ -38,6 +42,7 @@ public class VendasView extends BorderPane {
     private final TextField campoRecebido = new TextField();
     private final TextField campoParcelas = new TextField("1");
     private final VBox camposPagamento = new VBox(8);
+    private List<Pagamento> pagamentosDivididos;
 
     private final ComboBox<String> formaPagamento = new ComboBox<>();
 
@@ -327,7 +332,18 @@ public class VendasView extends BorderPane {
         camposPagamento.getChildren().clear();
         String forma = formaPagamento.getValue();
 
-        if ("DINHEIRO".equals(forma)) {
+        if (pagamentosDivididos != null) {
+            String resumo = pagamentosDivididos.stream()
+                    .map(p -> p.getFormaPagamento() + " " + moeda.format(p.getValor()))
+                    .reduce((a, b) -> a + " + " + b).orElse("");
+            Label divisao = new Label("Dividido: " + resumo);
+            divisao.setWrapText(true);
+            Button editar = new Button("Editar divisão");
+            editar.setOnAction(e -> abrirDivisaoPagamento());
+            Button unico = new Button("Usar pagamento único");
+            unico.setOnAction(e -> { pagamentosDivididos = null; atualizarCamposPagamento(); });
+            camposPagamento.getChildren().addAll(divisao, editar, unico);
+        } else if ("DINHEIRO".equals(forma)) {
             camposPagamento.getChildren().addAll(labelTitulo("Valor recebido"), campoRecebido,
                     labelTitulo("Troco"), labelTroco);
         } else if ("CREDITO".equals(forma)) {
@@ -337,10 +353,62 @@ public class VendasView extends BorderPane {
             );
         }
 
+        if (pagamentosDivididos == null) {
+            Button dividir = new Button("Dividir pagamento entre formas");
+            dividir.setOnAction(e -> abrirDivisaoPagamento());
+            camposPagamento.getChildren().add(dividir);
+        }
+
         camposPagamento.setVisible(!camposPagamento.getChildren().isEmpty());
         camposPagamento.setManaged(!camposPagamento.getChildren().isEmpty());
         atualizarTotais();
     }
+
+    private void abrirDivisaoPagamento() {
+        Dialog<ButtonType> dialogo = new Dialog<>();
+        dialogo.setTitle("Pagamento dividido");
+        dialogo.setHeaderText("Distribua o total entre duas ou mais formas. Em pagamento dividido, informe o valor exato por forma; não há troco.");
+        ButtonType salvar = new ButtonType("Aplicar divisão", ButtonBar.ButtonData.OK_DONE);
+        dialogo.getDialogPane().getButtonTypes().addAll(salvar, ButtonType.CANCEL);
+        GridPane grade = new GridPane(); grade.setHgap(8); grade.setVgap(8);
+        grade.addRow(0, new Label("Forma"), new Label("Valor (R$)"), new Label("Parcelas no crédito"));
+        List<ComboBox<String>> formas = new ArrayList<>();
+        List<TextField> valores = new ArrayList<>();
+        List<TextField> parcelamentos = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            ComboBox<String> forma = new ComboBox<>(); forma.getItems().addAll("DINHEIRO", "PIX", "DEBITO", "CREDITO"); forma.setPromptText("Selecione");
+            TextField valor = new TextField(); valor.setPromptText("0,00");
+            TextField parcelas = new TextField("1"); parcelas.setPrefWidth(80); parcelas.setDisable(true);
+            forma.setOnAction(e -> parcelas.setDisable(!"CREDITO".equals(forma.getValue())));
+            formas.add(forma); valores.add(valor); parcelamentos.add(parcelas);
+            grade.addRow(i + 1, forma, valor, parcelas);
+        }
+        Label totalAlvo = new Label("Total da venda: " + moeda.format(calcularTotal()));
+        grade.add(totalAlvo, 0, 5, 3, 1); dialogo.getDialogPane().setContent(grade);
+        dialogo.showAndWait().filter(salvar::equals).ifPresent(bt -> {
+            try {
+                List<Pagamento> novos = new ArrayList<>();
+                java.util.Set<String> usados = new java.util.HashSet<>();
+                double soma = 0;
+                for (int i = 0; i < formas.size(); i++) {
+                    String forma = formas.get(i).getValue();
+                    if (forma == null) continue;
+                    if (!usados.add(forma)) throw new IllegalArgumentException("Use cada forma de pagamento uma vez na divisão.");
+                    double valor = converterValor(valores.get(i).getText());
+                    if (!Double.isFinite(valor) || valor <= 0) throw new IllegalArgumentException("Cada valor da divisão deve ser maior que zero.");
+                    int parcelas = "CREDITO".equals(forma) ? Integer.parseInt(parcelamentos.get(i).getText()) : 1;
+                    if (parcelas < 1 || parcelas > 24) throw new IllegalArgumentException("As parcelas do crédito devem estar entre 1 e 24.");
+                    Pagamento p = new Pagamento(); p.setFormaPagamento(forma); p.setValor(valor); p.setValorRecebido(valor); p.setParcelas(parcelas);
+                    novos.add(p); soma += valor;
+                }
+                if (novos.size() < 2) throw new IllegalArgumentException("Selecione pelo menos duas formas de pagamento.");
+                if (Math.round(soma * 100) != Math.round(calcularTotal() * 100)) throw new IllegalArgumentException("A soma dos pagamentos precisa ser igual ao total da venda (" + moeda.format(calcularTotal()) + ").");
+                pagamentosDivididos = novos;
+                atualizarCamposPagamento();
+            } catch (Exception ex) { mostrarErro("Divisão não aplicada: " + ex.getMessage()); }
+        });
+    }
+
 
     private Label labelTitulo(String texto) {
 
@@ -551,54 +619,54 @@ public class VendasView extends BorderPane {
 
         double total = calcularTotal();
 
-        String forma = formaPagamento.getValue();
-
-        if (forma == null) {
-            mostrarErro("Selecione uma forma de pagamento.");
-            return;
+        List<Pagamento> pagamentos;
+        if (pagamentosDivididos != null) {
+            pagamentos = List.copyOf(pagamentosDivididos);
+            double soma = pagamentos.stream().mapToDouble(Pagamento::getValor).sum();
+            if (Math.round(soma * 100) != Math.round(total * 100)) {
+                mostrarErro("A divisão foi feita para outro total. Atualize a divisão antes de finalizar.");
+                return;
+            }
+        } else {
+            String forma = formaPagamento.getValue();
+            if (forma == null) {
+                mostrarErro("Selecione uma forma de pagamento.");
+                return;
+            }
+            try {
+                double recebido = "DINHEIRO".equals(forma) ? converterValor(campoRecebido.getText()) : total;
+                int parcelas = "CREDITO".equals(forma) ? Integer.parseInt(campoParcelas.getText()) : 1;
+                if (parcelas < 1 || parcelas > 24) throw new IllegalArgumentException("As parcelas devem estar entre 1 e 24.");
+                Pagamento pagamento = new Pagamento();
+                pagamento.setFormaPagamento(forma); pagamento.setValor(total);
+                pagamento.setValorRecebido(recebido); pagamento.setParcelas(parcelas);
+                pagamentos = List.of(pagamento);
+            } catch (Exception e) {
+                mostrarErro("Informe um recebimento válido e, no crédito, de 1 a 24 parcelas.");
+                return;
+            }
         }
 
-        double recebido;
-        int parcelas = 1;
-
+        Caixa caixaAberto;
         try {
-
-            if ("DINHEIRO".equals(forma)) {
-
-                recebido = converterValor(campoRecebido.getText());
-
-            } else {
-
-                recebido = total;
-                if ("CREDITO".equals(forma)) {
-                    parcelas = Integer.parseInt(campoParcelas.getText());
-                    if (parcelas < 1 || parcelas > 24) {
-                        throw new IllegalArgumentException("As parcelas devem estar entre 1 e 24.");
-                    }
-                }
-            }
-
-        } catch (Exception e) {
-            mostrarErro("CREDITO".equals(forma)
-                    ? "Informe de 1 a 24 parcelas."
-                    : "Informe um valor recebido válido.");
+            caixaAberto = caixaService.caixaAberto();
+        } catch (SQLException e) {
+            mostrarErro("Não foi possível consultar o caixa: " + e.getMessage());
+            return;
+        }
+        if (caixaAberto == null) {
+            mostrarErro("Abra o caixa antes de registrar uma venda.");
             return;
         }
 
         Venda venda = new Venda();
+        venda.setCaixaId(caixaAberto.id());
         venda.setDesconto(desconto);
-
-        Pagamento pagamento = new Pagamento();
-
-        pagamento.setFormaPagamento(forma);
-        pagamento.setValor(total);
-        pagamento.setValorRecebido(recebido);
-        pagamento.setParcelas(parcelas);
 
         boolean sucesso = vendaService.finalizarVenda(
                 venda,
                 List.copyOf(itens),
-                pagamento
+                pagamentos
         );
 
         if (sucesso) {
@@ -608,7 +676,7 @@ public class VendasView extends BorderPane {
             alerta.setHeaderText("Venda realizada com sucesso!");
             alerta.setContentText(
                     "Total: " + moeda.format(total) +
-                            "\nTroco: " + moeda.format(pagamento.getTroco())
+                            "\nTroco: " + moeda.format(pagamentos.stream().mapToDouble(Pagamento::getTroco).sum())
             );
             alerta.showAndWait();
 
@@ -616,6 +684,8 @@ public class VendasView extends BorderPane {
             campoDesconto.setText("0");
             campoRecebido.clear();
             campoParcelas.setText("1");
+            pagamentosDivididos = null;
+            atualizarCamposPagamento();
             status.setText("Venda finalizada com sucesso!");
 
             carregarProdutos();
