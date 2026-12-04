@@ -23,6 +23,7 @@ public class CriarBanco {
             altura REAL,
             comprimento REAL,
             peso REAL,
+            caminho_imagem TEXT,
             ativo INTEGER NOT NULL DEFAULT 1
         );
         """;
@@ -119,6 +120,20 @@ public class CriarBanco {
             }
             if (!temParcelas) {
                 statement.execute("ALTER TABLE Pagamento ADD COLUMN parcelas INTEGER NOT NULL DEFAULT 1");
+            }
+            boolean temCaminhoImagem = false;
+
+            try (var colunas = statement.executeQuery("PRAGMA table_info(Produto)")) {
+                while (colunas.next()) {
+                    if ("caminho_imagem".equalsIgnoreCase(colunas.getString("name"))) {
+                        temCaminhoImagem = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!temCaminhoImagem) {
+                statement.execute("ALTER TABLE Produto ADD COLUMN caminho_imagem TEXT");
             }
 
             System.out.println("Tabelas do sistema criadas com sucesso!");

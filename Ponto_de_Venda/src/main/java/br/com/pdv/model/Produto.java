@@ -15,6 +15,7 @@ public class Produto {
     private Double altura;
     private Double comprimento;
     private Double peso;
+    private String caminhoImagem;
 
     public Produto() {
     }
@@ -137,5 +138,12 @@ public class Produto {
 
     public void setPeso(Double peso) {
         this.peso = peso;
+    }
+    public String getCaminhoImagem() {
+        return caminhoImagem;
+    }
+
+    public void setCaminhoImagem(String caminhoImagem) {
+        this.caminhoImagem = caminhoImagem;
     }
 }

@@ -30,8 +30,8 @@ public class ProdutoDAO {
                 INSERT INTO Produto
                 (nome, codigo, preco, quantidade, preco_custo,
                  estoque_minimo, categoria, largura, altura,
-                 comprimento, peso, ativo)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 comprimento, peso, caminho_imagem, ativo)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (Connection conexao = ConexaoSQLite.conectar();
@@ -69,7 +69,8 @@ public class ProdutoDAO {
                 statement.setNull(11, Types.REAL);
             }
 
-            statement.setInt(12, produto.isAtivo() ? 1 : 0);
+            statement.setString(12, produto.getCaminhoImagem());
+            statement.setInt(13, produto.isAtivo() ? 1 : 0);
 
             statement.executeUpdate();
         }
@@ -146,6 +147,7 @@ public class ProdutoDAO {
         produto.setAltura(getDoubleNullable(resultado, "altura"));
         produto.setComprimento(getDoubleNullable(resultado, "comprimento"));
         produto.setPeso(getDoubleNullable(resultado, "peso"));
+        produto.setCaminhoImagem(resultado.getString("caminho_imagem"));
 
         produto.setAtivo(resultado.getInt("ativo") == 1);
 
@@ -190,8 +192,9 @@ public class ProdutoDAO {
     public void atualizar(Produto produto) throws SQLException {
         String sql = """
                 UPDATE Produto SET nome=?, codigo=?, preco=?, quantidade=?, preco_custo=?,
-                    estoque_minimo=?, categoria=?, largura=?, altura=?, comprimento=?, peso=?, ativo=?
-                WHERE id=?
+                    estoque_minimo=?, categoria=?, largura=?, altura=?, comprimento=?, peso=?,
+                    caminho_imagem=?, ativo=?
+                    WHERE id=?
                 """;
         try (Connection conexao = ConexaoSQLite.conectar(); PreparedStatement s = conexao.prepareStatement(sql)) {
             s.setString(1, produto.getNome()); s.setString(2, produto.getCodigo());
@@ -199,8 +202,11 @@ public class ProdutoDAO {
             s.setDouble(5, produto.getPrecoCusto()); s.setInt(6, produto.getEstoqueMinimo());
             s.setString(7, produto.getCategoria());
             setDoubleNullable(s, 8, produto.getLargura()); setDoubleNullable(s, 9, produto.getAltura());
-            setDoubleNullable(s, 10, produto.getComprimento()); setDoubleNullable(s, 11, produto.getPeso());
-            s.setInt(12, produto.isAtivo() ? 1 : 0); s.setInt(13, produto.getId());
+            setDoubleNullable(s, 10, produto.getComprimento());
+            setDoubleNullable(s, 11, produto.getPeso());
+            s.setString(12, produto.getCaminhoImagem());
+            s.setInt(13, produto.isAtivo() ? 1 : 0);
+            s.setInt(14, produto.getId());
             s.executeUpdate();
         }
     }

@@ -13,6 +13,13 @@ import java.sql.SQLException;
 import java.text.NumberFormat;
 import java.util.*;
 import java.util.function.UnaryOperator;
+import javafx.stage.FileChooser;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 public class ProdutosView extends BorderPane {
     private final ProdutoDAO dao = new ProdutoDAO();
@@ -61,20 +68,305 @@ public class ProdutosView extends BorderPane {
     private void atualizarCategorias(){try{List<String> cats=new ArrayList<>();cats.add("Todas as categorias");cats.addAll(dao.listarCategorias());categoriaFiltro.setItems(FXCollections.observableArrayList(cats));categoriaFiltro.setValue(cats.get(0));}catch(SQLException ex){erro(ex);}}
     private void carregar(){try{String cat=categoriaFiltro.getValue();if(cat==null||cat.equals("Todas as categorias"))cat="";List<Produto> ps=dao.pesquisar(busca.getText(),cat);tabela.setItems(FXCollections.observableArrayList(ps));contagem.setText(ps.size()+" produto(s)");atualizarResumo();}catch(SQLException ex){erro(ex);}}
     private void atualizarResumo() throws SQLException {List<Produto> todos=dao.listarTodos();long ativos=todos.stream().filter(Produto::isAtivo).count();long categorias=todos.stream().map(Produto::getCategoria).filter(c->c!=null&&!c.isBlank()).map(String::trim).map(String::toLowerCase).distinct().count();totalCadastrados.setText(String.valueOf(todos.size()));totalDisponiveis.setText(String.valueOf(ativos));totalCategorias.setText(String.valueOf(categorias));}    private void inativar(Produto p){Alert a=new Alert(Alert.AlertType.CONFIRMATION,"Inativar “"+p.getNome()+"”? O produto deixará de aparecer no catálogo ativo.",ButtonType.CANCEL,ButtonType.OK);a.setHeaderText("Inativar produto");if(a.showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK){try{dao.inativar(p.getId());carregar();}catch(SQLException ex){erro(ex);}}}
-    private void formulario(Produto original){
-        boolean edicao=original!=null;Dialog<Produto> dialog=new Dialog<>();dialog.setTitle(edicao?"Editar produto":"Novo produto");dialog.setHeaderText(edicao?"Atualize as informações do produto":"Preencha os dados para adicionar ao catálogo");
-        ButtonType salvar=new ButtonType(edicao?"Salvar alterações":"Salvar produto",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().addAll(salvar,ButtonType.CANCEL);
-        TextField nome=field(),codigo=field(),categoria=field(),preco=field(),custo=field(),quantidade=field(),minimo=field(),comprimento=field(),largura=field(),altura=field(),peso=field();
-        categoria.setPromptText("Ex.: Comida, Bebida");preco.setPromptText("0,00");custo.setPromptText("0,00");quantidade.setText("0");minimo.setText("0");
-        if(edicao){nome.setText(original.getNome());codigo.setText(original.getCodigo());categoria.setText(vazio(original.getCategoria()).equals("—")?"":original.getCategoria());preco.setText(String.valueOf(original.getPreco()).replace('.',','));custo.setText(String.valueOf(original.getPrecoCusto()).replace('.',','));quantidade.setText(String.valueOf(original.getQuantidade()));minimo.setText(String.valueOf(original.getEstoqueMinimo()));set(comprimento,original.getComprimento());set(largura,original.getLargura());set(altura,original.getAltura());set(peso,original.getPeso());}
-        Label previewNome=new Label();previewNome.setFont(Font.font("System",FontWeight.BOLD,18));Label previewPreco=new Label();previewPreco.setFont(Font.font("System",FontWeight.BOLD,25));previewPreco.setStyle("-fx-text-fill:#85b82e;");Label previewLucro=new Label();Label previewEstoque=new Label();
-        Runnable atualizar=()->{previewNome.setText(nome.getText().isBlank()?"Nome do produto":nome.getText());double pv=numero(preco.getText()),pc=numero(custo.getText());previewPreco.setText(moeda.format(pv));previewLucro.setText("Lucro bruto por unidade: "+moeda.format(pv-pc));previewEstoque.setText("Estoque inicial: "+(quantidade.getText().isBlank()?"0":quantidade.getText())+" unidade(s)");};
-        for(TextField f:List.of(nome,preco,custo,quantidade))f.textProperty().addListener((o,a,b)->atualizar.run());atualizar.run();
-        VBox previa=new VBox(12,new Label("PRÉVIA DO PRODUTO"),previewNome,previewPreco,previewEstoque,new Separator(),previewLucro);previa.setPadding(new Insets(18));previa.setPrefWidth(270);previa.setStyle("-fx-background-color:#19291f;-fx-background-radius:9;-fx-text-fill:white;");previa.getChildren().forEach(n->{if(n instanceof Label l&&!l.equals(previewNome)&&!l.equals(previewPreco))l.setStyle("-fx-text-fill:#e3ecdf;");});
-        GridPane g=new GridPane();g.setHgap(12);g.setVgap(8);int r=0;add(g,r++,"Nome do produto *",nome,2);add(g,r++,"Código / SKU *",codigo,1);add(g,r-1,"Categoria",categoria,1,2);add(g,r++,"Preço de venda *",preco,1);add(g,r-1,"Custo de compra *",custo,1,2);add(g,r++,"Quantidade inicial *",quantidade,1);add(g,r-1,"Estoque mínimo",minimo,1,2);add(g,r++,"Comprimento (cm)",comprimento,1);add(g,r-1,"Largura (cm)",largura,1,2);add(g,r++,"Altura (cm)",altura,1);add(g,r-1,"Peso",peso,1,2);
-        HBox corpo=new HBox(18,g,previa);HBox.setHgrow(g,Priority.ALWAYS);g.setMaxWidth(Double.MAX_VALUE);dialog.getDialogPane().setContent(corpo);dialog.getDialogPane().setPrefWidth(850);
-        dialog.setResultConverter(bt->{if(bt!=salvar)return null;try{Produto p=edicao?original:new Produto();p.setNome(nome.getText().trim());p.setCodigo(codigo.getText().trim());p.setCategoria(categoria.getText().trim());p.setPreco(numeroObrigatorio(preco.getText(),"Preço"));p.setPrecoCusto(numeroObrigatorio(custo.getText(),"Custo"));p.setQuantidade(inteiro(quantidade.getText(),"Quantidade"));p.setEstoqueMinimo(inteiro(minimo.getText(),"Estoque mínimo"));p.setComprimento(opcional(comprimento.getText()));p.setLargura(opcional(largura.getText()));p.setAltura(opcional(altura.getText()));p.setPeso(opcional(peso.getText()));p.setAtivo(true);if(p.getNome().isBlank()||p.getCodigo().isBlank())throw new IllegalArgumentException("Nome e código são obrigatórios.");if(p.getPreco()<0||p.getPrecoCusto()<0)throw new IllegalArgumentException("Preço e custo não podem ser negativos.");return p;}catch(Exception ex){erro(ex);return null;}});
-        Optional<Produto> resultado=dialog.showAndWait();resultado.ifPresent(p->{try{if(edicao)dao.atualizar(p);else dao.cadastrar(p);atualizarCategorias();carregar();}catch(SQLException ex){erro(ex);}});
+    private void formulario(Produto original) {
+        boolean edicao = original != null;
+
+        final String[] caminhoImagemAtual = {
+                edicao ? original.getCaminhoImagem() : null
+        };
+
+        Dialog<Produto> dialog = new Dialog<>();
+        dialog.setTitle(edicao ? "Editar produto" : "Novo produto");
+        dialog.setHeaderText(edicao
+                ? "Atualize as informações do produto"
+                : "Preencha os dados para adicionar ao catálogo");
+
+        ButtonType salvar = new ButtonType(
+                edicao ? "Salvar alterações" : "Salvar produto",
+                ButtonBar.ButtonData.OK_DONE
+        );
+
+        dialog.getDialogPane().getButtonTypes().addAll(salvar, ButtonType.CANCEL);
+
+        TextField nome = field();
+        TextField codigo = field();
+        TextField categoria = field();
+        TextField preco = field();
+        TextField custo = field();
+        TextField quantidade = field();
+        TextField minimo = field();
+        TextField comprimento = field();
+        TextField largura = field();
+        TextField altura = field();
+        TextField peso = field();
+
+        categoria.setPromptText("Ex.: Comida, Bebida");
+        preco.setPromptText("0,00");
+        custo.setPromptText("0,00");
+        quantidade.setText("0");
+        minimo.setText("0");
+
+        if (edicao) {
+            nome.setText(original.getNome());
+            codigo.setText(original.getCodigo());
+            categoria.setText(
+                    vazio(original.getCategoria()).equals("—")
+                            ? ""
+                            : original.getCategoria()
+            );
+
+            preco.setText(String.valueOf(original.getPreco()).replace('.', ','));
+            custo.setText(String.valueOf(original.getPrecoCusto()).replace('.', ','));
+            quantidade.setText(String.valueOf(original.getQuantidade()));
+            minimo.setText(String.valueOf(original.getEstoqueMinimo()));
+
+            set(comprimento, original.getComprimento());
+            set(largura, original.getLargura());
+            set(altura, original.getAltura());
+            set(peso, original.getPeso());
+        }
+
+        ImageView imagemPreview = new ImageView();
+        imagemPreview.setFitWidth(150);
+        imagemPreview.setFitHeight(120);
+        imagemPreview.setPreserveRatio(true);
+
+        Label textoImagem = new Label("Nenhuma imagem selecionada");
+        textoImagem.setStyle("-fx-text-fill:#e3ecdf;");
+
+        Button escolherImagem = new Button("Escolher imagem");
+
+        escolherImagem.setOnAction(e -> {
+            FileChooser seletor = new FileChooser();
+            seletor.setTitle("Selecionar imagem do produto");
+
+            seletor.getExtensionFilters().add(
+                    new FileChooser.ExtensionFilter(
+                            "Imagens", "*.png", "*.jpg", "*.jpeg", "*.webp"
+                    )
+            );
+
+            File arquivo = seletor.showOpenDialog(dialog.getOwner());
+
+            if (arquivo != null) {
+                try {
+                    caminhoImagemAtual[0] = salvarImagem(arquivo);
+
+                    Image imagem = new Image(arquivo.toURI().toString());
+                    imagemPreview.setImage(imagem);
+                    textoImagem.setText(arquivo.getName());
+
+                } catch (Exception ex) {
+                    erro(ex);
+                }
+            }
+        });
+
+        Label previewNome = new Label();
+        previewNome.setFont(Font.font("System", FontWeight.BOLD, 18));
+
+        Label previewPreco = new Label();
+        previewPreco.setFont(Font.font("System", FontWeight.BOLD, 25));
+        previewPreco.setStyle("-fx-text-fill:#85b82e;");
+
+        Label previewLucro = new Label();
+        Label previewEstoque = new Label();
+
+        Runnable atualizar = () -> {
+            previewNome.setText(
+                    nome.getText().isBlank()
+                            ? "Nome do produto"
+                            : nome.getText()
+            );
+
+            double pv = numero(preco.getText());
+            double pc = numero(custo.getText());
+
+            previewPreco.setText(moeda.format(pv));
+            previewLucro.setText(
+                    "Lucro bruto por unidade: " + moeda.format(pv - pc)
+            );
+
+            previewEstoque.setText(
+                    "Estoque inicial: "
+                            + (quantidade.getText().isBlank()
+                            ? "0"
+                            : quantidade.getText())
+                            + " unidade(s)"
+            );
+        };
+
+        for (TextField f : List.of(nome, preco, custo, quantidade)) {
+            f.textProperty().addListener((o, a, b) -> atualizar.run());
+        }
+
+        atualizar.run();
+
+        VBox previa = new VBox(
+                12,
+                new Label("PRÉVIA DO PRODUTO"),
+                imagemPreview,
+                textoImagem,
+                escolherImagem,
+                previewNome,
+                previewPreco,
+                previewEstoque,
+                new Separator(),
+                previewLucro
+        );
+
+        if (edicao
+                && caminhoImagemAtual[0] != null
+                && !caminhoImagemAtual[0].isBlank()) {
+
+            File imagemExistente = new File(caminhoImagemAtual[0]);
+
+            if (imagemExistente.exists()) {
+                imagemPreview.setImage(
+                        new Image(imagemExistente.toURI().toString())
+                );
+
+                textoImagem.setText(imagemExistente.getName());
+            }
+        }
+
+        previa.setPadding(new Insets(18));
+        previa.setPrefWidth(270);
+        previa.setStyle(
+                "-fx-background-color:#19291f;"
+                        + "-fx-background-radius:9;"
+                        + "-fx-text-fill:white;"
+        );
+
+        previa.getChildren().forEach(n -> {
+            if (n instanceof Label l
+                    && !l.equals(previewNome)
+                    && !l.equals(previewPreco)) {
+                l.setStyle("-fx-text-fill:#e3ecdf;");
+            }
+        });
+
+        GridPane g = new GridPane();
+        g.setHgap(12);
+        g.setVgap(8);
+
+        int r = 0;
+
+        add(g, r++, "Nome do produto *", nome, 2);
+        add(g, r++, "Código / SKU *", codigo, 1);
+        add(g, r - 1, "Categoria", categoria, 1, 2);
+        add(g, r++, "Preço de venda *", preco, 1);
+        add(g, r - 1, "Custo de compra *", custo, 1, 2);
+        add(g, r++, "Quantidade inicial *", quantidade, 1);
+        add(g, r - 1, "Estoque mínimo", minimo, 1, 2);
+        add(g, r++, "Comprimento (cm)", comprimento, 1);
+        add(g, r - 1, "Largura (cm)", largura, 1, 2);
+        add(g, r++, "Altura (cm)", altura, 1);
+        add(g, r - 1, "Peso", peso, 1, 2);
+
+        HBox corpo = new HBox(18, g, previa);
+        HBox.setHgrow(g, Priority.ALWAYS);
+        g.setMaxWidth(Double.MAX_VALUE);
+
+        dialog.getDialogPane().setContent(corpo);
+        dialog.getDialogPane().setPrefWidth(850);
+
+        dialog.setResultConverter(bt -> {
+            if (bt != salvar) {
+                return null;
+            }
+
+            try {
+                Produto p = edicao ? original : new Produto();
+
+                p.setNome(nome.getText().trim());
+                p.setCodigo(codigo.getText().trim());
+                p.setCategoria(categoria.getText().trim());
+
+                p.setPreco(numeroObrigatorio(preco.getText(), "Preço"));
+                p.setPrecoCusto(numeroObrigatorio(custo.getText(), "Custo"));
+
+                p.setQuantidade(inteiro(quantidade.getText(), "Quantidade"));
+                p.setEstoqueMinimo(inteiro(minimo.getText(), "Estoque mínimo"));
+
+                p.setComprimento(opcional(comprimento.getText()));
+                p.setLargura(opcional(largura.getText()));
+                p.setAltura(opcional(altura.getText()));
+                p.setPeso(opcional(peso.getText()));
+
+                p.setCaminhoImagem(caminhoImagemAtual[0]);
+                p.setAtivo(true);
+
+                if (p.getNome().isBlank() || p.getCodigo().isBlank()) {
+                    throw new IllegalArgumentException(
+                            "Nome e código são obrigatórios."
+                    );
+                }
+
+                if (p.getPreco() < 0 || p.getPrecoCusto() < 0) {
+                    throw new IllegalArgumentException(
+                            "Preço e custo não podem ser negativos."
+                    );
+                }
+
+                return p;
+
+            } catch (Exception ex) {
+                erro(ex);
+                return null;
+            }
+        });
+
+        Optional<Produto> resultado = dialog.showAndWait();
+
+        resultado.ifPresent(p -> {
+            try {
+                if (edicao) {
+                    dao.atualizar(p);
+                } else {
+                    dao.cadastrar(p);
+                }
+
+                atualizarCategorias();
+                carregar();
+
+            } catch (SQLException ex) {
+                erro(ex);
+            }
+        });
+    }
+    private String salvarImagem(File arquivo) throws java.io.IOException {
+
+        Path origem = arquivo.toPath().toAbsolutePath().normalize();
+
+        Path pasta = Path.of(
+                System.getProperty("user.home"),
+                "PontoDeVenda",
+                "imagens-produtos"
+        );
+
+        Files.createDirectories(pasta);
+
+        if (!Files.isRegularFile(origem)) {
+            throw new java.io.IOException(
+                    "Imagem original não encontrada: " + origem
+            );
+        }
+
+        String nomeOriginal = arquivo.getName();
+        int ponto = nomeOriginal.lastIndexOf('.');
+
+        String extensao = ponto >= 0
+                ? nomeOriginal.substring(ponto)
+                : ".png";
+
+        Path destino = pasta.resolve(UUID.randomUUID() + extensao);
+
+        try (java.io.InputStream entrada = Files.newInputStream(origem)) {
+            Files.copy(entrada, destino);
+        }
+
+        return destino.toAbsolutePath().toString();
     }
     private TextField field(){TextField f=new TextField();f.setPrefHeight(34);return f;}
     private void add(GridPane g,int row,String label,TextField f,int span){add(g,row,label,f,span,1);}
@@ -84,5 +376,19 @@ public class ProdutosView extends BorderPane {
     private int inteiro(String s,String n){try{int v=Integer.parseInt(s.trim());if(v<0)throw new Exception();return v;}catch(Exception e){throw new IllegalArgumentException(n+" deve ser um número inteiro não negativo.");}}
     private Double opcional(String s){if(s.isBlank())return null;try{double v=Double.parseDouble(s.trim().replace(',','.'));if(v<0)throw new Exception();return v;}catch(Exception e){throw new IllegalArgumentException("Medidas devem ser números não negativos.");}}
     private void set(TextField f,Double n){if(n!=null)f.setText(String.valueOf(n).replace('.',','));}
-    private void erro(Exception e){new Alert(Alert.AlertType.ERROR,"Não foi possível concluir: "+e.getMessage(),ButtonType.OK).showAndWait();}
+    private void erro(Exception e) {
+        e.printStackTrace();
+
+        String detalhe = e.getMessage();
+
+        if (detalhe == null || detalhe.isBlank()) {
+            detalhe = e.getClass().getSimpleName();
+        }
+
+        new Alert(
+                Alert.AlertType.ERROR,
+                "Não foi possível concluir:\n" + detalhe,
+                ButtonType.OK
+        ).showAndWait();
+    }
 }
