@@ -1,0 +1,8 @@
+br\com\pdv\model\MovimentoRelatorio.class
+br\com\pdv\view\DevolucoesView.class
+br\com\pdv\service\DevolucaoService.class
+br\com\pdv\model\ResultadoDevolucao.class
+br\com\pdv\model\LinhaDevolucao.class
+br\com\pdv\view\DevolucoesView$1.class
+br\com\pdv\dao\DevolucaoDAO.class
+br\com\pdv\dao\DevolucaoDAO$LinhaValidada.class

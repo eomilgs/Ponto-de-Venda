@@ -680,7 +680,8 @@ public class VendasView extends BorderPane {
             alerta.setTitle("Venda finalizada");
             alerta.setHeaderText("Venda realizada com sucesso!");
             alerta.setContentText(
-                    "Total: " + moeda.format(total) +
+                    "Venda nº " + venda.getId() +
+                            "\nTotal: " + moeda.format(total) +
                             "\nTroco: " + moeda.format(pagamentos.stream().mapToDouble(Pagamento::getTroco).sum())
             );
             alerta.showAndWait();

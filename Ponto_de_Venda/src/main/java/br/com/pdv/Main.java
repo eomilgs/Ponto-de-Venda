@@ -11,6 +11,7 @@ import br.com.pdv.view.RelatoriosView;
 import javafx.stage.Stage;
 import br.com.pdv.view.VendasView;
 import br.com.pdv.view.CaixaView;
+import br.com.pdv.view.DevolucoesView;
 
 public class Main extends Application {
 
@@ -25,7 +26,8 @@ public class Main extends Application {
         abaVendas.setClosable(false);
         Tab abaRelatorios = new Tab("Relatórios", new RelatoriosView()); abaRelatorios.setClosable(false);
         Tab abaCaixa = new Tab("Caixa", new CaixaView()); abaCaixa.setClosable(false);
-        abas.getTabs().addAll(abaProdutos, abaVendas, abaCaixa, abaRelatorios);
+        Tab abaDevolucoes = new Tab("Devoluções", new DevolucoesView()); abaDevolucoes.setClosable(false);
+        abas.getTabs().addAll(abaProdutos, abaVendas, abaCaixa, abaDevolucoes, abaRelatorios);
         Scene cena = new Scene(abas, 1180, 760);
 
         stage.setTitle("Sistema de Ponto de Venda");

@@ -1,7 +1,7 @@
 package br.com.pdv.view;
 
 import br.com.pdv.model.ResumoVendas;
-import br.com.pdv.model.VendaRelatorio;
+import br.com.pdv.model.MovimentoRelatorio;
 import br.com.pdv.service.RelatorioService;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
@@ -24,14 +24,16 @@ public class RelatoriosView extends BorderPane {
     private final Button consultar = new Button("Atualizar relatório");
     private final Button exportar = new Button("Exportar PDF");
     private final Label vendas = new Label("Vendas: —");
-    private final Label faturamento = new Label("Faturamento: —");
+    private final Label faturamentoBruto = new Label("Vendas brutas: —");
+    private final Label devolucoes = new Label("Devoluções: —");
+    private final Label faturamentoLiquido = new Label("Faturamento líquido: —");
     private final Label descontos = new Label("Descontos: —");
     private final Label ticket = new Label("Ticket médio: —");
     private final Label lucro = new Label("Lucro estimado: —");
     private final Label status = new Label("Selecione um período e atualize.");
-    private final TableView<VendaRelatorio> tabela = new TableView<>();
+    private final TableView<MovimentoRelatorio> tabela = new TableView<>();
     private ResumoVendas resumoAtual;
-    private List<VendaRelatorio> vendasAtuais = List.of();
+    private List<MovimentoRelatorio> movimentosAtuais = List.of();
     private static final NumberFormat MOEDA = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("pt-BR"));
 
     public RelatoriosView() {
@@ -41,7 +43,9 @@ public class RelatoriosView extends BorderPane {
         filtros.setPadding(new Insets(16)); filtros.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         consultar.setOnAction(e -> atualizar()); exportar.setOnAction(e -> exportarPdf());
         exportar.setDisable(true);
-        VBox resumo = new VBox(8, new Label("Resumo do período"), new HBox(24, vendas, faturamento, descontos), new HBox(24, ticket, lucro));
+        VBox resumo = new VBox(8, new Label("Resumo do período"),
+                new HBox(24, vendas, faturamentoBruto, devolucoes, faturamentoLiquido),
+                new HBox(24, descontos, ticket, lucro));
         resumo.setPadding(new Insets(0, 16, 12, 16));
         configurarTabela();
         setTop(new VBox(filtros, resumo)); setCenter(tabela);
@@ -51,16 +55,18 @@ public class RelatoriosView extends BorderPane {
     }
 
     private void configurarTabela() {
-        tabela.setPlaceholder(new Label("Nenhuma venda finalizada neste período."));
-        tabela.getColumns().add(coluna("Venda", v -> "#" + v.id(), 80));
-        tabela.getColumns().add(coluna("Data e hora", v -> v.dataHora().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")), 170));
-        tabela.getColumns().add(coluna("Pagamento", VendaRelatorio::pagamento, 150));
-        tabela.getColumns().add(coluna("Total", v -> MOEDA.format(v.total()), 150));
-        tabela.getColumns().add(coluna("Lucro estimado", v -> MOEDA.format(v.lucroEstimado()), 170));
+        tabela.setPlaceholder(new Label("Nenhuma venda ou devolução neste período."));
+        tabela.getColumns().add(coluna("Tipo / nº", m -> m.tipo().equals("VENDA") ? "Venda #" + m.id() : "Devolução #" + m.id(), 130));
+        tabela.getColumns().add(coluna("Data e hora", m -> m.dataHora().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")), 190));
+        tabela.getColumns().add(coluna("Forma", MovimentoRelatorio::pagamento, 115));
+        tabela.getColumns().add(coluna("Produtos e quantidades", MovimentoRelatorio::itens, 300));
+        tabela.getColumns().add(coluna("Motivo da devolução", m -> m.motivo() == null || m.motivo().isBlank() ? "—" : m.motivo(), 220));
+        tabela.getColumns().add(coluna("Impacto no faturamento", m -> MOEDA.format(m.valorImpacto()), 180));
+        tabela.getColumns().add(coluna("Impacto no lucro", m -> MOEDA.format(m.lucroImpacto()), 160));
         tabela.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
-    private TableColumn<VendaRelatorio, String> coluna(String titulo, java.util.function.Function<VendaRelatorio,String> valor, double largura) {
-        TableColumn<VendaRelatorio,String> c = new TableColumn<>(titulo); c.setPrefWidth(largura);
+    private TableColumn<MovimentoRelatorio, String> coluna(String titulo, java.util.function.Function<MovimentoRelatorio,String> valor, double largura) {
+        TableColumn<MovimentoRelatorio,String> c = new TableColumn<>(titulo); c.setPrefWidth(largura);
         c.setCellValueFactory(cell -> new javafx.beans.property.SimpleStringProperty(valor.apply(cell.getValue()))); return c;
     }
     private LocalDate inicio() {
@@ -79,12 +85,15 @@ public class RelatoriosView extends BorderPane {
         };
         tarefa.setOnSucceeded(e -> {
             resumoAtual = (ResumoVendas)tarefa.getValue()[0];
-            @SuppressWarnings("unchecked") List<VendaRelatorio> lista = (List<VendaRelatorio>) tarefa.getValue()[1];
-            vendasAtuais = lista; tabela.getItems().setAll(lista);
-            vendas.setText("Vendas: " + resumoAtual.quantidadeVendas()); faturamento.setText("Faturamento: " + MOEDA.format(resumoAtual.faturamento()));
+            @SuppressWarnings("unchecked") List<MovimentoRelatorio> lista = (List<MovimentoRelatorio>) tarefa.getValue()[1];
+            movimentosAtuais = lista; tabela.getItems().setAll(lista);
+            vendas.setText("Vendas: " + resumoAtual.quantidadeVendas());
+            faturamentoBruto.setText("Vendas brutas: " + MOEDA.format(resumoAtual.faturamentoBruto()));
+            devolucoes.setText("Devoluções (" + resumoAtual.quantidadeDevolucoes() + "): −" + MOEDA.format(resumoAtual.totalDevolvido()));
+            faturamentoLiquido.setText("Faturamento líquido: " + MOEDA.format(resumoAtual.faturamentoLiquido()));
             descontos.setText("Descontos: " + MOEDA.format(resumoAtual.descontos())); ticket.setText("Ticket médio: " + MOEDA.format(resumoAtual.ticketMedio()));
             lucro.setText("Lucro estimado: " + MOEDA.format(resumoAtual.lucroEstimado()));
-            status.setText("Período: " + de.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " a " + ate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " · " + lista.size() + " venda(s)");
+            status.setText("Período: " + de.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " a " + ate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " · " + lista.size() + " lançamento(s), por data/hora do movimento");
             exportar.setDisable(false); consultar.setDisable(false);
         });
         tarefa.setOnFailed(e -> { status.setText("Não foi possível carregar: " + tarefa.getException().getMessage()); consultar.setDisable(false); });
@@ -93,10 +102,10 @@ public class RelatoriosView extends BorderPane {
     private void exportarPdf() {
         if (resumoAtual == null) return;
         FileChooser chooser = new FileChooser(); chooser.setTitle("Salvar relatório de vendas");
-        chooser.setInitialFileName("relatorio-vendas-" + inicio() + ".pdf");
+        chooser.setInitialFileName("relatorio-vendas-devolucoes-" + inicio() + ".pdf");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Documento PDF", "*.pdf"));
         File arquivo = chooser.showSaveDialog(getScene().getWindow()); if (arquivo == null) return;
-        try { service.exportarPdf(resumoAtual, vendasAtuais, arquivo.toPath()); status.setText("PDF salvo em: " + arquivo.getAbsolutePath()); }
+        try { service.exportarPdf(resumoAtual, movimentosAtuais, arquivo.toPath()); status.setText("PDF salvo em: " + arquivo.getAbsolutePath()); }
         catch (Exception ex) { new Alert(Alert.AlertType.ERROR, "Falha ao gerar PDF: " + ex.getMessage(), ButtonType.OK).showAndWait(); }
     }
 }

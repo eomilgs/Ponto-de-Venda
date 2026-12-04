@@ -80,6 +80,25 @@ public class CriarBanco {
             preco_unitario REAL NOT NULL,
             custo_unitario REAL NOT NULL DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS Devolucao (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            venda_id INTEGER NOT NULL REFERENCES Venda(id),
+            caixa_id INTEGER REFERENCES Caixa(id),
+            data_hora TEXT NOT NULL,
+            motivo TEXT NOT NULL,
+            forma_reembolso TEXT NOT NULL
+                CHECK (forma_reembolso IN ('DINHEIRO', 'PIX', 'DEBITO', 'CREDITO')),
+            valor_reembolsado REAL NOT NULL CHECK (valor_reembolsado >= 0)
+        );
+        CREATE TABLE IF NOT EXISTS ItemDevolucao (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            devolucao_id INTEGER NOT NULL REFERENCES Devolucao(id),
+            item_venda_id INTEGER NOT NULL REFERENCES ItemVenda(id),
+            produto_id INTEGER REFERENCES Produto(id),
+            nome_produto TEXT NOT NULL,
+            quantidade INTEGER NOT NULL CHECK (quantidade > 0),
+            valor_reembolsado REAL NOT NULL CHECK (valor_reembolsado >= 0)
+        );
         CREATE INDEX IF NOT EXISTS idx_venda_data_status ON Venda(data_hora, status);
         CREATE INDEX IF NOT EXISTS idx_venda_caixa ON Venda(caixa_id);
         CREATE INDEX IF NOT EXISTS idx_item_venda ON ItemVenda(venda_id);
@@ -108,6 +127,41 @@ public class CriarBanco {
                         data_hora TEXT NOT NULL
                     )
                     """);
+
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS Devolucao (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        venda_id INTEGER NOT NULL REFERENCES Venda(id),
+                        caixa_id INTEGER REFERENCES Caixa(id),
+                        data_hora TEXT NOT NULL,
+                        motivo TEXT NOT NULL,
+                        forma_reembolso TEXT NOT NULL CHECK (forma_reembolso IN ('DINHEIRO', 'PIX', 'DEBITO', 'CREDITO')),
+                        valor_reembolsado REAL NOT NULL CHECK (valor_reembolsado >= 0)
+                    )
+                    """);
+            statement.execute("""
+                    CREATE TABLE IF NOT EXISTS ItemDevolucao (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        devolucao_id INTEGER NOT NULL REFERENCES Devolucao(id),
+                        item_venda_id INTEGER NOT NULL REFERENCES ItemVenda(id),
+                        produto_id INTEGER REFERENCES Produto(id),
+                        nome_produto TEXT NOT NULL,
+                        quantidade INTEGER NOT NULL CHECK (quantidade > 0),
+                        valor_reembolsado REAL NOT NULL CHECK (valor_reembolsado >= 0)
+                    )
+                    """);
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_devolucao_venda ON Devolucao(venda_id)");
+            statement.execute("CREATE INDEX IF NOT EXISTS idx_item_devolucao_item ON ItemDevolucao(item_venda_id)");
+            boolean temCaixaDevolucao = false;
+            try (var colunas = statement.executeQuery("PRAGMA table_info(Devolucao)")) {
+                while (colunas.next()) {
+                    if ("caixa_id".equalsIgnoreCase(colunas.getString("name"))) {
+                        temCaixaDevolucao = true;
+                        break;
+                    }
+                }
+            }
+            if (!temCaixaDevolucao) statement.execute("ALTER TABLE Devolucao ADD COLUMN caixa_id INTEGER");
 
             boolean temParcelas = false;
             try (var colunas = statement.executeQuery("PRAGMA table_info(Pagamento)")) {

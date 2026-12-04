@@ -45,6 +45,13 @@ public class CaixaDAO {
             p.setInt(1, caixaId);
             try (ResultSet r = p.executeQuery()) { while (r.next()) porForma.put(r.getString(1), r.getDouble(2)); }
         }
+        String reembolsos = "SELECT d.forma_reembolso, COALESCE(SUM(d.valor_reembolsado),0) total FROM Devolucao d WHERE d.caixa_id=? GROUP BY d.forma_reembolso";
+        try (Connection c = ConexaoSQLite.conectar(); PreparedStatement p = c.prepareStatement(reembolsos)) {
+            p.setInt(1, caixaId);
+            try (ResultSet r = p.executeQuery()) {
+                while (r.next()) porForma.merge(r.getString(1), -r.getDouble(2), Double::sum);
+            }
+        }
         double entradas = somarMovimentos(caixaId, "ENTRADA");
         double retiradas = somarMovimentos(caixaId, "RETIRADA");
         double esperado = saldoInicial + porForma.getOrDefault("DINHEIRO", 0.0) + entradas - retiradas;
