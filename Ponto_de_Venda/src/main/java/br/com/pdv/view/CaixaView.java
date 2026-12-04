@@ -121,7 +121,7 @@ public class CaixaView extends BorderPane {
         try { caixa = service.caixaAberto(); if (caixa == null) return; resumo = service.resumir(caixa); }
         catch (SQLException ex) { erro(ex.getMessage()); return; }
         TextInputDialog d = new TextInputDialog(moeda.format(resumo.dinheiroEsperado()).replace("R$", "").trim());
-        d.setTitle("Fechar caixa"); d.setHeaderText("Esperado: " + moeda.format(resumo.dinheiroEsperado()) + " · conte o dinheiro e informe o valor encontrado"); d.setContentText("Valor contado (R$):");
+        d.setTitle("Fechar caixa"); d.setHeaderText("Esperado: " + moeda.format(resumo.dinheiroEsperado()) + " · conte o dinheiro e informe o valor encontrado"); d.setContentText("Valor contado (R$): ");
         d.showAndWait().ifPresent(valor -> { try { double contado = parse(valor); if (!service.fechar(caixa, contado, "")) erro("Não foi possível fechar este caixa."); else { Alert a = new Alert(Alert.AlertType.INFORMATION, "Caixa fechado. Esperado: " + moeda.format(resumo.dinheiroEsperado()) + " · contado: " + moeda.format(contado) + " · diferença: " + moeda.format(contado - resumo.dinheiroEsperado()), ButtonType.OK); a.setHeaderText("Fechamento registrado"); a.showAndWait(); salvarRelatorioFechamento(caixa, resumo, contado); atualizar(); } } catch (Exception ex) { erro(ex.getMessage()); } });
     }
 
